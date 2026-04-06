@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Регистрация | Медицинский центр</title>
+
+    <!-- Подключение SweetAlert2 для красивых уведомлений -->
+    <script src="https://cdn.jsdelivr.net"></script>
+
+    <style>
+        :root {
+            --bg-color: #f8f9fc; --card-bg: #ffffff; --text-color: #333;
+            --input-bg: #ffffff; --border-color: #e3e6f0; --primary: #4e73df;
+        }
+        [data-theme="dark"] {
+            --bg-color: #1a1c23; --card-bg: #24262d; --text-color: #e5e7eb;
+            --input-bg: #2f313a; --border-color: #3f414a;
+        }
+        body { font-family: 'Segoe UI', sans-serif; background-color: var(--bg-color); color: var(--text-color); margin: 0; transition: 0.3s; }
+        header { display: flex; justify-content: flex-end; padding: 15px 40px; background: var(--card-bg); box-shadow: 0 2px 10px rgba(0,0,0,0.05); gap: 15px; }
+
+        .btn-link { padding: 8px 20px; border: 2px solid var(--primary); color: var(--primary); text-decoration: none; border-radius: 25px; font-weight: 600; cursor: pointer; background: none; transition: 0.3s; }
+        .btn-link:hover { background: var(--primary); color: white; }
+
+        .main-content { display: flex; justify-content: center; align-items: center; min-height: 85vh; }
+        .container { background: var(--card-bg); padding: 40px; border-radius: 16px; box-shadow: 0 10px 25px rgba(0,0,0,0.1); width: 100%; max-width: 350px; text-align: center; }
+
+        h2 { margin-bottom: 25px; color: var(--primary); }
+        input { width: 100%; padding: 12px; margin: 10px 0; background: var(--input-bg); color: var(--text-color); border: 2px solid var(--border-color); border-radius: 8px; box-sizing: border-box; outline: none; }
+        input:focus { border-color: var(--primary); }
+
+        .strength-container { background: #eee; height: 6px; border-radius: 3px; margin: -5px 0 15px; overflow: hidden; }
+        .strength-bar { height: 100%; width: 0%; transition: 0.5s; }
+
+        .submit-btn { width: 100%; padding: 14px; background: var(--primary); color: white; border: none; border-radius: 8px; cursor: pointer; font-weight: 600; font-size: 16px; margin-top: 10px; transition: 0.3s; }
+        .submit-btn:hover { opacity: 0.9; transform: translateY(-1px); }
+    </style>
+</head>
+<body>
+
+<header>
+    <button class="btn-link" onclick="toggleTheme()" id="themeBtn">🌓 Тема</button>
+    <a href="/login-page" class="btn-link">Войти</a>
+</header>
+
+<div class="main-content">
+    <div class="container">
+        <h2>Создать аккаунт</h2>
+        <form id="regForm">
+            <input type="text" id="username" placeholder="Придумайте логин" required minlength="3">
+
+            <input type="password" id="password" placeholder="Пароль (мин. 6)" required minlength="6">
+            <div class="strength-container">
+                <div id="bar" class="strength-bar"></div>
+            </div>
+
+            <input type="password" id="confirm_password" placeholder="Повторите пароль" required>
+
+            <button type="submit" class="submit-btn">Зарегистрироваться</button>
+        </form>
+    </div>
+</div>
+
+<script>
+    // 1. УПРАВЛЕНИЕ ТЕМОЙ
+    function toggleTheme() {
+        const next = document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+        document.documentElement.setAttribute('data-theme', next);
+        localStorage.setItem('theme', next);
+    }
+    document.documentElement.setAttribute('data-theme', localStorage.getItem('theme') || 'light');
+
+    // 2. ИНДИКАТОР СЛОЖНОСТИ ПАРОЛЯ
+    const passInput = document.getElementById('password');
+    const bar = document.getElementById('bar');
+
+    passInput.oninput = () => {
+        let score = 0;
+        const val = passInput.value;
+        if (val.length >= 6) score += 25;
+        if (/[A-Z]/.test(val)) score += 25;
+        if (/[0-9]/.test(val)) score += 25;
+        if (/[^A-Za-z0-9]/.test(val)) score += 25;
+
+        bar.style.width = score + '%';
+        if (score < 50) bar.style.backgroundColor = '#e74a3b';
+        else if (score < 100) bar.style.backgroundColor = '#f6c23e';
+        else bar.style.backgroundColor = '#1cc88a';
+    };
+
+    // 3. ОТПРАВКА ДАННЫХ
+    document.getElementById('regForm').onsubmit = async (e) => {
+        e.preventDefault();
+
+        const username = document.getElementById('username').value;
+        const password = passInput.value;
+        const confirm_password = document.getElementById('confirm_password').value;
+
+        if (password !== confirm_password) {
+            Swal.fire('Ошибка', 'Пароли не совпадают!', 'error');
+            return;
+        }
+
+        try {
+            const response = await fetch('/api/register', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    username: username,
+                    password: password,
+                    confirm_password: confirm_password
+                })
+            });
+
+            const result = await response.json();
+
+            if (response.ok) {
+                Swal.fire({
+                    icon: 'success',
+                    title: 'Успешно!',
+                    text: 'Аккаунт создан, переходим в кабинет...',
+                    timer: 2000,
+                    showConfirmButton: false
+                });
+
+                setTimeout(() => {
+                    // Передаем данные пользователя в URL для Dashboard
+                    window.location.href = `/dashboard?username=${encodeURIComponent(username)}&password=${encodeURIComponent(password)}`;
+                }, 2000);
+            } else {
+                Swal.fire('Ошибка', result.detail || 'Логин уже занят', 'error');
+            }
+        } catch (error) {
+            Swal.fire('Ошибка', 'Сервер не отвечает. Запустите main.py', 'error');
+        }
+    };
+</script>
+</body>
+</html>

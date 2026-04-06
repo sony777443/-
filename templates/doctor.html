@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Панель врача | Управление записями</title>
+
+    <!-- Библиотеки -->
+    <script src="https://cdn.jsdelivr.net"></script>
+
+    <style>
+        :root {
+            --bg-color: #f8f9fc; --card-bg: #ffffff; --text-color: #333; --border-color: #e3e6f0; --primary: #4e73df;
+        }
+        [data-theme="dark"] {
+            --bg-color: #1a1c23; --card-bg: #24262d; --text-color: #e5e7eb; --border-color: #3f414a;
+        }
+
+        body { font-family: 'Segoe UI', sans-serif; background: var(--bg-color); color: var(--text-color); margin: 0; padding: 20px; transition: 0.3s; }
+
+        .container { max-width: 1000px; margin: 0 auto; background: var(--card-bg); padding: 30px; border-radius: 16px; box-shadow: 0 10px 30px rgba(0,0,0,0.1); border: 1px solid var(--border-color); }
+
+        header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 30px; border-bottom: 2px solid var(--border-color); padding-bottom: 15px; }
+
+        .controls { display: flex; gap: 15px; margin-bottom: 20px; }
+
+        input { flex: 1; padding: 12px; border-radius: 8px; border: 1px solid var(--border-color); background: var(--bg-color); color: var(--text-color); }
+
+        .btn { padding: 10px 20px; border: none; border-radius: 8px; cursor: pointer; font-weight: 600; transition: 0.2s; }
+        .btn-refresh { background: var(--primary); color: white; }
+        .btn-theme { background: transparent; border: 2px solid var(--primary); color: var(--primary); }
+
+        table { width: 100%; border-collapse: collapse; margin-top: 10px; }
+        th { text-align: left; padding: 15px; background: var(--bg-color); border-bottom: 2px solid var(--border-color); }
+        td { padding: 15px; border-bottom: 1px solid var(--border-color); }
+
+        .status-badge { padding: 5px 10px; border-radius: 12px; font-size: 12px; font-weight: bold; text-transform: uppercase; }
+        .status-waiting { background: #f6c23e; color: #fff; }
+
+        .actions { display: flex; gap: 8px; }
+        .btn-done { background: #1cc88a; color: white; padding: 5px 10px; border-radius: 4px; border: none; cursor: pointer; }
+        .btn-cancel { background: #e74a3b; color: white; padding: 5px 10px; border-radius: 4px; border: none; cursor: pointer; }
+
+        tr:hover { background: rgba(78, 115, 223, 0.05); }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <header>
+        <h2 style="margin:0;">👨‍⚕️ Рабочее место врача</h2>
+        <button class="btn btn-theme" onclick="toggleTheme()" id="themeBtn">🌓 Тема</button>
+    </header>
+
+    <div class="controls">
+        <input type="text" id="searchInput" placeholder="Поиск по имени пациента..." onkeyup="filterTable()">
+        <button class="btn btn-refresh" onclick="loadAllAppointments()">🔄 Обновить список</button>
+    </div>
+
+    <div style="overflow-x: auto;">
+        <table>
+            <thead>
+            <tr>
+                <th>ID</th>
+                <th>Пациент</th>
+                <th>Врач</th>
+                <th>Дата / Время</th>
+                <th>Статус</th>
+                <th>Действие</th>
+            </tr>
+            </thead>
+            <tbody id="fullTableBody">
+            <!-- Сюда попадут данные -->
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<script>
+    // Тема
+    function toggleTheme() {
+        const next = document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+        document.documentElement.setAttribute('data-theme', next);
+        localStorage.setItem('theme', next);
+    }
+    document.documentElement.setAttribute('data-theme', localStorage.getItem('theme') || 'light');
+
+    // Загрузка всех записей
+    async function loadAllAppointments() {
+        try {
+            const response = await fetch('/api/appointments');
+            const data = await response.json();
+            const tbody = document.getElementById('fullTableBody');
+            tbody.innerHTML = '';
+
+            if (data.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="6" style="text-align:center;">Записей пока нет</td></tr>';
+                return;
+            }
+
+            data.forEach(app => {
+                tbody.innerHTML += `
+                    <tr>
+                        <td>#${app.id}</td>
+                        <td class="patient-name"><strong>${app.username}</strong></td>
+                        <td>${app.doctor}</td>
+                        <td>${app.date} | ${app.time}</td>
+                        <td><span class="status-badge status-waiting">Ожидает</span></td>
+                        <td class="actions">
+                            <button class="btn-done" onclick="finishApp(${app.id}, '${app.username}')">Принят</button>
+                            <button class="btn-cancel" onclick="cancelApp(${app.id})">Отмена</button>
+                        </td>
+                    </tr>
+                `;
+            });
+        } catch (e) {
+            console.error("Ошибка загрузки:", e);
+        }
+    }
+
+    // Фильтр поиска
+    function filterTable() {
+        const input = document.getElementById('searchInput').value.toUpperCase();
+        const rows = document.getElementById('fullTableBody').getElementsByTagName('tr');
+
+        for (let i = 0; i < rows.length; i++) {
+            const nameCell = rows[i].getElementsByClassName('patient-name')[0];
+            if (nameCell) {
+                const textValue = nameCell.textContent || nameCell.innerText;
+                rows[i].style.display = textValue.toUpperCase().indexOf(input) > -1 ? "" : "none";
+            }
+        }
+    }
+
+    // Завершение приема
+    function finishApp(id, name) {
+        Swal.fire({
+            icon: 'success',
+            title: 'Прием завершен',
+            text: `Пациент ${name} успешно принят!`,
+            timer: 2000,
+            showConfirmButton: false
+        });
+        // Здесь можно добавить API запрос на изменение статуса в БД
+    }
+
+    // Отмена записи
+    async function cancelApp(id) {
+        const result = await Swal.fire({
+            title: 'Удалить запись?',
+            text: "Пациент будет исключен из списка",
+            icon: 'warning',
+            showCancelButton: true,
+            confirmButtonColor: '#e74a3b',
+            confirmButtonText: 'Да, удалить'
+        });
+
+        if (result.isConfirmed) {
+            await fetch(`/api/delete-appointment/${id}`, { method: 'POST' });
+            Swal.fire('Удалено!', '', 'success');
+            loadAllAppointments();
+        }
+    }
+
+    // Автозагрузка
+    window.onload = loadAllAppointments;
+</script>
+</body>
+</html>

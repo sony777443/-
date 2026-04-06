@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Мой Профиль | Настройки</title>
+
+    <!-- Подключение библиотеки уведомлений -->
+    <script src="https://cdn.jsdelivr.net"></script>
+
+    <style>
+        :root {
+            --bg-color: #f8f9fc; --card-bg: #ffffff; --text-color: #333; --info-bg: #f8f9fa; --border-color: #e3e6f0; --primary: #4e73df;
+        }
+        [data-theme="dark"] {
+            --bg-color: #1a1c23; --card-bg: #24262d; --text-color: #e5e7eb; --info-bg: #2f313a; --border-color: #3f414a;
+        }
+        body { font-family: 'Segoe UI', sans-serif; background: var(--bg-color); color: var(--text-color); display: flex; justify-content: center; align-items: center; min-height: 100vh; margin: 0; transition: 0.3s; }
+
+        .profile-card { background: var(--card-bg); padding: 2.5rem; border-radius: 20px; box-shadow: 0 15px 35px rgba(0,0,0,0.1); text-align: center; width: 100%; max-width: 360px; border: 1px solid var(--border-color); }
+
+        .avatar { width: 90px; height: 90px; background: var(--primary); color: white; border-radius: 50%; display: flex; justify-content: center; align-items: center; font-size: 36px; font-weight: 800; margin: 0 auto 20px; box-shadow: 0 5px 15px rgba(78,115,223,0.3); transition: 0.3s; }
+
+        .info-block { text-align: left; background: var(--info-bg); padding: 15px; border-radius: 12px; margin-bottom: 15px; border: 1px solid var(--border-color); }
+        .info-label { font-size: 11px; color: #858796; text-transform: uppercase; font-weight: 700; margin-bottom: 5px; }
+        .info-value { font-size: 18px; font-weight: 600; word-break: break-all; }
+
+        input { width: 100%; padding: 12px; margin: 8px 0; background: var(--bg-color); color: var(--text-color); border: 2px solid var(--border-color); border-radius: 8px; box-sizing: border-box; outline: none; }
+        input:focus { border-color: var(--primary); }
+
+        .btn { width: 100%; padding: 12px; border: none; border-radius: 10px; cursor: pointer; font-weight: 700; margin-bottom: 10px; transition: 0.2s; font-size: 14px; }
+        .btn-edit { background: #f6c23e; color: #fff; }
+        .btn-edit:hover { background: #dda20a; }
+
+        .btn-save { background: var(--primary); color: white; }
+        .btn-save:hover { opacity: 0.9; }
+
+        .btn-back { background: transparent; color: var(--primary); border: 2px solid var(--primary); text-decoration: none; display: block; padding: 10px; border-radius: 10px; font-weight: 700; text-align: center; margin-top: 10px; box-sizing: border-box; }
+        .btn-logout { color: #e74a3b; text-decoration: none; font-size: 13px; font-weight: 600; display: inline-block; margin-top: 15px; }
+    </style>
+</head>
+<body>
+
+<div class="profile-card">
+    <div class="avatar" id="avatarLetter">?</div>
+    <h2 style="margin-bottom: 25px;">Мой профиль</h2>
+
+    <!-- Режим просмотра -->
+    <div id="displayMode">
+        <div class="info-block">
+            <div class="info-label">Ваш логин</div>
+            <div class="info-value" id="curUser">Загрузка...</div>
+        </div>
+        <div class="info-block">
+            <div class="info-label">Текущий пароль</div>
+            <div class="info-value" id="curPass">******</div>
+        </div>
+        <button class="btn btn-edit" onclick="toggleEdit(true)">📝 Изменить данные</button>
+        <a href="javascript:history.back()" id="backLink" class="btn-back">⬅ Вернуться назад</a>
+    </div>
+
+    <!-- Режим редактирования -->
+    <div id="editMode" style="display:none;">
+        <div class="info-block">
+            <div class="info-label">Новый логин</div>
+            <input type="text" id="newUsername" placeholder="Минимум 3 символа">
+
+            <div class="info-label">Новый пароль</div>
+            <input type="password" id="newPassword" placeholder="Минимум 6 символов">
+        </div>
+        <button class="btn btn-save" onclick="saveChanges()">✅ Сохранить изменения</button>
+        <button class="btn" style="background:#858796; color:white;" onclick="toggleEdit(false)">Отмена</button>
+    </div>
+
+    <a href="/" class="btn-logout">Выйти из аккаунта</a>
+</div>
+
+<script>
+    // 1. Инициализация темы
+    document.documentElement.setAttribute('data-theme', localStorage.getItem('theme') || 'light');
+
+    // 2. Получение данных из URL
+    const params = new URLSearchParams(window.location.search);
+    let currentUsername = params.get('username') || "Гость";
+    let currentPassword = params.get('password') || "";
+
+    // Функция обновления экрана
+    function updateUI() {
+        if (currentUsername === "Гость") {
+            window.location.href = '/login-page';
+            return;
+        }
+        document.getElementById('curUser').innerText = currentUsername;
+        document.getElementById('curPass').innerText = "•".repeat(Math.min(currentPassword.length, 12));
+        document.getElementById('avatarLetter').innerText = currentUsername.charAt(0).toUpperCase();
+
+        // Предзаполнение полей в режиме редактирования
+        document.getElementById('newUsername').value = currentUsername;
+        document.getElementById('newPassword').value = currentPassword;
+
+        // Обновление ссылки "Назад", чтобы не терять данные при возврате в Dashboard
+        const backLink = document.getElementById('backLink');
+        backLink.href = `/dashboard?username=${encodeURIComponent(currentUsername)}&password=${encodeURIComponent(currentPassword)}`;
+    }
+
+    function toggleEdit(isEdit) {
+        document.getElementById('displayMode').style.display = isEdit ? 'none' : 'block';
+        document.getElementById('editMode').style.display = isEdit ? 'block' : 'none';
+    }
+
+    async function saveChanges() {
+        const newU = document.getElementById('newUsername').value.trim();
+        const newP = document.getElementById('newPassword').value.trim();
+
+        if (newU.length < 3 || newP.length < 6) {
+            Swal.fire('Ошибка', 'Логин от 3 симв., пароль от 6 симв.', 'warning');
+            return;
+        }
+
+        try {
+            const response = await fetch('/api/update-profile', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({
+                    old_username: currentUsername,
+                    new_username: newU,
+                    new_password: newP
+                })
+            });
+
+            if (response.ok) {
+                await Swal.fire({
+                    icon: 'success',
+                    title: 'Данные обновлены',
+                    text: 'Пожалуйста, войдите в систему с новыми данными',
+                    confirmButtonColor: '#4e73df'
+                });
+                window.location.href = '/login-page';
+            } else {
+                const err = await response.json();
+                Swal.fire('Ошибка', err.detail || 'Этот логин уже занят', 'error');
+            }
+        } catch (e) {
+            Swal.fire('Ошибка', 'Сервер не отвечает. Проверьте main.py', 'error');
+        }
+    }
+
+    // Запуск при загрузке
+    updateUI();
+</script>
+</body>
+</html>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
